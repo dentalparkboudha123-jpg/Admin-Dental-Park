@@ -11,6 +11,10 @@ import { AMOUNT_PATTERN, formatNpr } from '../../utils/money.js'
 
 const METHODS = ['Cash', 'Bank Transfer', 'Cheque', 'Other']
 
+// Bill number typed by the admin: optional, letters, numbers, dashes and slashes
+const BILL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 /-]*$/
+const BILL_MESSAGE = 'Bill number can only contain letters, numbers, dashes and slashes (max 40 characters)'
+
 const inputClass =
   'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600'
 const labelClass = 'mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500'
@@ -154,6 +158,7 @@ const PaymentModal = ({ treatments, initialTreatmentId, onClose, onSaved }) => {
     treatmentId: initialTreatmentId || treatments[0]?._id || '',
     amount: '',
     paymentDate: todayBs(),
+    billNumber: '',
     method: 'Cash',
     reference: '',
     note: '',
@@ -181,6 +186,8 @@ const PaymentModal = ({ treatments, initialTreatmentId, onClose, onSaved }) => {
     }
     const ad = bsToAdIso(form.paymentDate)
     if (!ad) found.paymentDate = 'Enter a valid Nepali date as YYYY-MM-DD'
+    const bill = form.billNumber.trim()
+    if (bill && (bill.length > 40 || !BILL_PATTERN.test(bill))) found.billNumber = BILL_MESSAGE
     if (Object.keys(found).length) {
       setErrors(found)
       return
@@ -191,6 +198,7 @@ const PaymentModal = ({ treatments, initialTreatmentId, onClose, onSaved }) => {
       treatmentId: form.treatmentId,
       amount,
       paymentDate: ad,
+      billNumber: bill,
       method: form.method,
       reference: form.reference.trim(),
       note: form.note.trim(),
@@ -259,6 +267,18 @@ const PaymentModal = ({ treatments, initialTreatmentId, onClose, onSaved }) => {
             }}
             className={inputClass}
             showAd
+          />
+        </Field>
+
+        <Field label="Bill no. (optional)" htmlFor="p-bill" error={errors.billNumber}>
+          <input
+            id="p-bill"
+            name="billNumber"
+            value={form.billNumber}
+            onChange={handleChange}
+            maxLength={40}
+            placeholder="Type the bill number, or leave blank"
+            className={inputClass}
           />
         </Field>
 
@@ -581,6 +601,7 @@ const PatientPayments = ({ patientId }) => {
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-3 py-2 font-semibold">Date</th>
+                    <th className="px-3 py-2 font-semibold">Bill No.</th>
                     <th className="px-3 py-2 font-semibold">Treatment</th>
                     <th className="px-3 py-2 font-semibold">Amount</th>
                     <th className="px-3 py-2 font-semibold">Method</th>
@@ -595,6 +616,7 @@ const PatientPayments = ({ patientId }) => {
                     return (
                       <tr key={p._id} className={reversed ? 'bg-slate-50 text-slate-400' : ''}>
                         <td className="whitespace-nowrap px-3 py-2 font-mono">{adToBs(p.paymentDate) || '-'}</td>
+                        <td className="whitespace-nowrap px-3 py-2 font-mono">{p.billNumber || '-'}</td>
                         <td className="px-3 py-2">{p.treatmentTitle || '-'}</td>
                         <td className={`whitespace-nowrap px-3 py-2 font-medium ${reversed ? 'line-through' : 'text-slate-900'}`}>{formatNpr(p.amount)}</td>
                         <td className="whitespace-nowrap px-3 py-2">{p.method}</td>

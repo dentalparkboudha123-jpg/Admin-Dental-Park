@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { BarChart3, CalendarDays, FileText, LayoutDashboard, LogOut, Menu, Receipt, Smile, Stethoscope, UserPlus, Users, X } from 'lucide-react'
+import { BarChart3, CalendarDays, FileText, LayoutDashboard, LogOut, Menu, Receipt, Smile, Stethoscope, UserPlus, Users, Wallet, X } from 'lucide-react'
 import { AdminContext } from '../../context/AdminContext.jsx'
 
 const NAV_GROUPS = [
@@ -16,6 +16,7 @@ const NAV_GROUPS = [
   {
     label: 'Finance',
     items: [
+      { to: '/payments', label: 'Payment', icon: Wallet, end: false },
       { to: '/doctors', label: 'Doctor Payments', icon: Stethoscope, end: false },
       { to: '/expenses', label: 'Expenses', icon: Receipt, end: false },
       { to: '/accounting', label: 'Accounting', icon: BarChart3, end: false },

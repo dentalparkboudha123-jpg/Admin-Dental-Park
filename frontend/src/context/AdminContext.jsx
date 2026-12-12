@@ -97,6 +97,10 @@ const AdminContextProvider = (props) => {
   const addPayment = useCallback((body) => request('post', '/payments', { data: body }), [request])
   const reversePayment = useCallback((id, body) => request('post', `/payments/${id}/reverse`, { data: body }), [request])
 
+  // ---- Patient Payment List (every payment of every patient, one row each) ----
+  const getPaymentList = useCallback((params) => request('get', '/payments', { params }), [request])
+  const updatePaymentBillNumber = useCallback((id, body) => request('patch', `/payments/${id}/bill-number`, { data: body }), [request])
+
   // ---- Doctors, doctor assignments and doctor payments ----
   const getDoctors = useCallback((params) => request('get', '/doctors', { params }), [request])
   const addDoctor = useCallback((body) => request('post', '/doctors', { data: body }), [request])
@@ -157,6 +161,8 @@ const AdminContextProvider = (props) => {
     cancelTreatment,
     addPayment,
     reversePayment,
+    getPaymentList,
+    updatePaymentBillNumber,
     getDoctors,
     addDoctor,
     updateDoctor,
