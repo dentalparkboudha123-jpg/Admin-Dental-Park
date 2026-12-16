@@ -71,6 +71,7 @@ const PatientCard = () => {
       patientCategory: patient.patientCategory || '',
       registrationDate: adToBs(patient.registrationDate) || '',
       age: patient.age ?? '',
+      gender: patient.gender || '',
     })
     setFormErrors({})
     setEditing(true)
@@ -226,6 +227,17 @@ const PatientCard = () => {
             {textField('contactNumber', 'Contact number', { type: 'tel' })}
             {textField('age', 'Age (optional)', { type: 'number', inputMode: 'numeric', min: 0, max: 150, step: 1 })}
             <div className="min-w-0">
+              <label htmlFor="gender" className={labelClass}>
+                Gender (optional)
+              </label>
+              <select id="gender" name="gender" value={form.gender} onChange={handleField} className={inputClass}>
+                <option value="">Not specified</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+              </select>
+              {fieldError(formErrors.gender)}
+            </div>
+            <div className="min-w-0">
               <label htmlFor="registrationDate" className={labelClass}>
                 Registration date (B.S.)
               </label>
@@ -293,7 +305,8 @@ const PatientCard = () => {
             <Detail label="Category" value={patient.patientCategory} />
             <Detail label="Contact number" value={patient.contactNumber} />
             <Detail label="Age" value={String(patient.age ?? '')} />
-            <Detail label="Address" value={patient.address} className="col-span-2" />
+            <Detail label="Gender" value={patient.gender} />
+            <Detail label="Address" value={patient.address} className="col-span-2 sm:col-span-1" />
           </dl>
         )}
       </div>
