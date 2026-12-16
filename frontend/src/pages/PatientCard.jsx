@@ -70,6 +70,7 @@ const PatientCard = () => {
       registrationNumber: patient.registrationNumber || '',
       patientCategory: patient.patientCategory || '',
       registrationDate: adToBs(patient.registrationDate) || '',
+      age: patient.age ?? '',
     })
     setFormErrors({})
     setEditing(true)
@@ -88,6 +89,15 @@ const PatientCard = () => {
 
   const handleSave = async (e) => {
     e.preventDefault()
+
+    // Age is optional; when filled it must be a whole number from 0 to 150
+    if (form.age !== '') {
+      const age = Number(form.age)
+      if (!Number.isInteger(age) || age < 0 || age > 150) {
+        setFormErrors({ age: 'Enter a whole number from 0 to 150' })
+        return
+      }
+    }
 
     // Nepali date -> English date for the backend. A blank date keeps the existing date.
     let ad = ''
@@ -214,6 +224,7 @@ const PatientCard = () => {
             {textField('patientName', 'Patient name')}
             {textField('registrationNumber', 'Registration number')}
             {textField('contactNumber', 'Contact number', { type: 'tel' })}
+            {textField('age', 'Age (optional)', { type: 'number', inputMode: 'numeric', min: 0, max: 150, step: 1 })}
             <div className="min-w-0">
               <label htmlFor="registrationDate" className={labelClass}>
                 Registration date (B.S.)
@@ -228,7 +239,6 @@ const PatientCard = () => {
               />
               {fieldError(formErrors.registrationDate)}
             </div>
-            <div className="sm:col-span-2">{textField('address', 'Address')}</div>
             <div className="min-w-0">
               <label htmlFor="patientCategory" className={labelClass}>
                 Category
@@ -249,6 +259,7 @@ const PatientCard = () => {
               </select>
               {fieldError(formErrors.patientCategory)}
             </div>
+            <div className="sm:col-span-2">{textField('address', 'Address')}</div>
 
             {/* Actions: Cancel + a wide Save on phones, right-aligned on larger screens */}
             <div className="flex items-center gap-2 border-t border-slate-100 pt-4 sm:col-span-2 sm:justify-end">
@@ -281,7 +292,8 @@ const PatientCard = () => {
             />
             <Detail label="Category" value={patient.patientCategory} />
             <Detail label="Contact number" value={patient.contactNumber} />
-            <Detail label="Address" value={patient.address} className="col-span-2 sm:col-span-1" />
+            <Detail label="Age" value={String(patient.age ?? '')} />
+            <Detail label="Address" value={patient.address} className="col-span-2" />
           </dl>
         )}
       </div>
