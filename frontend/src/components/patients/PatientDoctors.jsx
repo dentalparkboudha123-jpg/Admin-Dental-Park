@@ -13,18 +13,30 @@ import DoctorPaymentModal from '../doctors/DoctorPaymentModal.jsx'
 import EditAssignmentModal from '../doctors/EditAssignmentModal.jsx'
 import { AMOUNT_PATTERN, formatNpr } from '../../utils/money.js'
 
+// The doctor's usual share of the treatment cost
+const DOCTOR_SHARE_PERCENT = 70
+
+// 75% of the treatment cost as text for the amount box ('' when the cost is not set)
+const shareText = (cost) => (cost == null ? '' : String(Math.round(Number(cost) * DOCTOR_SHARE_PERCENT) / 100))
+
 // ---------- Assign a doctor to a treatment ----------
 const AssignDoctorModal = ({ treatments, initialTreatmentId, onClose, onSaved }) => {
   const { getDoctors, addDoctorAssignment } = useContext(AdminContext)
   const [doctors, setDoctors] = useState(null)
+  const firstTreatment = treatments.find((t) => t._id === initialTreatmentId) || treatments[0]
   const [form, setForm] = useState({
-    treatmentId: initialTreatmentId || treatments[0]?._id || '',
+    treatmentId: firstTreatment?._id || '',
     doctorId: '',
-    agreedAmount: '',
+    // Starts at 75% of the treatment cost; the admin can change it
+    agreedAmount: shareText(firstTreatment?.totalCost),
     note: '',
   })
+  // Once the admin types their own amount, picking another treatment no longer replaces it
+  const [amountEdited, setAmountEdited] = useState(false)
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
+
+  const selectedTreatment = treatments.find((t) => t._id === form.treatmentId)
 
   useEffect(() => {
     let ignore = false
@@ -41,7 +53,14 @@ const AssignDoctorModal = ({ treatments, initialTreatmentId, onClose, onSaved })
 
   const handleChange = (e) => {
     const { name, value } = e.target
-    setForm((f) => ({ ...f, [name]: value }))
+    if (name === 'agreedAmount') setAmountEdited(true)
+    setForm((f) => {
+      const next = { ...f, [name]: value }
+      if (name === 'treatmentId' && !amountEdited) {
+        next.agreedAmount = shareText(treatments.find((t) => t._id === value)?.totalCost)
+      }
+      return next
+    })
     if (errors[name]) setErrors((er) => ({ ...er, [name]: '' }))
   }
 
@@ -117,6 +136,11 @@ const AssignDoctorModal = ({ treatments, initialTreatmentId, onClose, onSaved })
           </Field>
           <Field label="Agreed payment to doctor (NPR)" htmlFor="a-amount" error={errors.agreedAmount}>
             <AmountInput id="a-amount" name="agreedAmount" value={form.agreedAmount} onChange={handleChange} placeholder="e.g. 30000" />
+            {selectedTreatment?.totalCost != null && (
+              <p className="mt-1.5 text-xs text-slate-500">
+                Filled with {DOCTOR_SHARE_PERCENT}% of the treatment cost ({formatNpr(selectedTreatment.totalCost)}). Change it if the agreement is different.
+              </p>
+            )}
           </Field>
           <Field label="Note (optional)" htmlFor="a-note" error={errors.note}>
             <textarea id="a-note" name="note" rows={2} value={form.note} onChange={handleChange} placeholder="e.g. Surgery / post-op" className={inputClass} />
@@ -258,6 +282,7 @@ const PatientDoctors = ({ patientId }) => {
 
   const { treatments, assignments } = data
   const titleById = new Map(treatments.map((t) => [String(t._id), t.title]))
+  const costById = new Map(treatments.map((t) => [String(t._id), t.totalCost]))
   const payOptions = assignments
     .filter((a) => a.status === 'active')
     .map((a) => ({
@@ -266,6 +291,7 @@ const PatientDoctors = ({ patientId }) => {
       agreedAmount: a.agreedAmount,
       paid: a.paid,
       payable: a.payable,
+      treatmentCost: costById.get(String(a.treatment)) ?? null,
     }))
 
   return (

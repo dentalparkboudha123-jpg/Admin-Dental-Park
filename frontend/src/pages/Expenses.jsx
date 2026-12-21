@@ -6,6 +6,7 @@ import {
   CreditCard,
   Hash,
   Inbox,
+  Pencil,
   Plus,
   RotateCcw,
   User,
@@ -15,7 +16,7 @@ import { AdminContext } from '../context/AdminContext.jsx'
 import Spinner from '../components/common/Spinner.jsx'
 import ReasonModal from '../components/common/ReasonModal.jsx'
 import ExpenseModal from '../components/expenses/ExpenseModal.jsx'
-import { inputClass, labelClass, primaryBtn, secondaryBtn } from '../components/common/formStyles.js'
+import { primaryBtn, secondaryBtn } from '../components/common/formStyles.js'
 import { BS_MONTHS, adToBs, bsPeriodToAdRange, getBsYearOptions, todayBs } from '../utils/nepaliDate.js'
 import { formatNpr } from '../utils/money.js'
 
@@ -32,6 +33,9 @@ const DEFAULT_CATEGORIES = [
   'Marketing',
   'Miscellaneous',
 ]
+
+// Older entries may have both a reference and a note: show them together
+const noteText = (x) => [x.reference, x.note].filter(Boolean).join(' - ') || '-'
 
 const Expenses = () => {
   const { getExpenses, getExpenseCategories, reverseExpense } = useContext(AdminContext)
@@ -53,6 +57,7 @@ const Expenses = () => {
 
   const [reloadKey, setReloadKey] = useState(0)
   const [showAdd, setShowAdd] = useState(false)
+  const [editing, setEditing] = useState(null)
   const [reversing, setReversing] = useState(null)
 
   const yearOptions = getBsYearOptions(20)
@@ -98,6 +103,11 @@ const Expenses = () => {
       const res = await getExpenses(params)
       if (ignore) return
       if (res.success) {
+        // An edit can move an entry out of the filters and leave this page empty
+        if (page > res.pagination.pages) {
+          setPage(res.pagination.pages)
+          return
+        }
         setExpenses(res.expenses)
         setSummary(res.summary)
         setPagination(res.pagination)
@@ -120,9 +130,27 @@ const Expenses = () => {
   const fieldLabel = 'mb-1 block text-xs font-medium text-slate-600'
   const reverseBtn =
     'inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 md:min-h-0 md:border-0 md:px-0 md:hover:bg-transparent md:hover:underline'
+  const editBtn =
+    'inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-teal-200 bg-white px-3 text-xs font-medium text-teal-700 transition-colors hover:bg-teal-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 md:min-h-0 md:border-0 md:px-0 md:hover:bg-transparent md:hover:underline'
 
   const periodLabel = year ? `${month ? `${BS_MONTHS[Number(month) - 1]} ` : ''}${year}` : 'All time'
   const topCategory = summary.byCategory[0]
+
+  const actions = (x) => (
+    <div className="flex items-center gap-2 md:gap-3">
+      <button type="button" onClick={() => setEditing(x)} className={editBtn}>
+        <Pencil className="h-3.5 w-3.5" /> Edit
+      </button>
+      <button type="button" onClick={() => setReversing(x)} className={reverseBtn}>
+        <RotateCcw className="h-3.5 w-3.5" /> Reverse
+      </button>
+    </div>
+  )
+
+  const closeForms = () => {
+    setShowAdd(false)
+    setEditing(null)
+  }
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 sm:space-y-6">
@@ -135,7 +163,7 @@ const Expenses = () => {
           <div className="min-w-0">
             <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">Expenses</h1>
             <p className="mt-0.5 text-sm text-slate-500">
-              Clinic running costs. A wrong entry is reversed and stays in the history.
+              Clinic running costs. Edit to correct an entry, or reverse it to stop counting it.
             </p>
           </div>
         </div>
@@ -175,10 +203,7 @@ const Expenses = () => {
           <p className="mb-2 text-sm font-semibold text-slate-900 sm:mb-3">By category ({periodLabel})</p>
           <div className="grid grid-cols-1 divide-y divide-slate-100 sm:grid-cols-2 sm:gap-x-8 sm:divide-y-0 lg:grid-cols-3">
             {summary.byCategory.map((c) => (
-              <div
-                key={c.category}
-                className="flex items-center justify-between gap-3 py-1.5 text-sm sm:py-1"
-              >
+              <div key={c.category} className="flex items-center justify-between gap-3 py-1.5 text-sm sm:py-1">
                 <span className="min-w-0 truncate text-slate-600">{c.category}</span>
                 <span className="shrink-0 font-medium tabular-nums text-slate-900">{formatNpr(c.total)}</span>
               </div>
@@ -192,7 +217,7 @@ const Expenses = () => {
         <div className="grid grid-cols-2 gap-3 bg-slate-50/60 p-4 sm:grid-cols-3 sm:p-5 lg:grid-cols-6">
           <div className="col-span-2 min-w-0 sm:col-span-3 lg:col-span-2">
             <label htmlFor="exp-search" className={fieldLabel}>
-              Search paid to, reference or note
+              Search note
             </label>
             <input
               id="exp-search"
@@ -338,13 +363,7 @@ const Expenses = () => {
                         </p>
                       </div>
 
-                      {/* Row 2: paid to + note */}
-                      <p className={`mt-0.5 text-sm ${reversed ? '' : 'text-slate-700'}`}>
-                        {x.payee || '-'}
-                        {x.note && <span className="block text-xs text-slate-400">{x.note}</span>}
-                      </p>
-
-                      {/* Row 3: date, method, reference, recorded by share one wrapping line */}
+                      {/* Row 2: date, method, note, recorded by share one wrapping line */}
                       <dl
                         className={`mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm ${
                           reversed ? '' : 'text-slate-600'
@@ -362,8 +381,8 @@ const Expenses = () => {
                         </div>
                         <div className="flex min-w-0 items-center gap-1">
                           <Hash className="h-4 w-4 shrink-0 text-slate-400" />
-                          <dt className="sr-only">Reference</dt>
-                          <dd className="min-w-0 break-words">{x.reference || '-'}</dd>
+                          <dt className="sr-only">Note</dt>
+                          <dd className="min-w-0 break-words">{noteText(x)}</dd>
                         </div>
                         <div className="flex items-center gap-1">
                           <User className="h-4 w-4 shrink-0 text-slate-400" />
@@ -372,7 +391,7 @@ const Expenses = () => {
                         </div>
                       </dl>
 
-                      {/* Row 4: status */}
+                      {/* Row 3: status and actions */}
                       <div className="mt-2 flex items-center justify-between gap-3">
                         {reversed ? (
                           <div className="min-w-0 text-xs">
@@ -389,9 +408,7 @@ const Expenses = () => {
                             <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700 ring-1 ring-inset ring-teal-100">
                               Valid
                             </span>
-                            <button type="button" onClick={() => setReversing(x)} className={reverseBtn}>
-                              <RotateCcw className="h-3.5 w-3.5" /> Reverse
-                            </button>
+                            {actions(x)}
                           </>
                         )}
                       </div>
@@ -405,14 +422,11 @@ const Expenses = () => {
                 <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
                   <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                     <tr>
-                      <th className="px-4 py-3 font-semibold">Date</th>
-                      <th className="px-4 py-3 font-semibold">Category</th>
-                      <th className="px-4 py-3 font-semibold">Paid to</th>
-                      <th className="px-4 py-3 font-semibold">Amount</th>
-                      <th className="px-4 py-3 font-semibold">Method</th>
-                      <th className="px-4 py-3 font-semibold">Reference</th>
-                      <th className="px-4 py-3 font-semibold">Recorded by</th>
-                      <th className="px-4 py-3 font-semibold">Status</th>
+                      {['Date', 'Category', 'Amount', 'Method', 'Note', 'Recorded by', 'Status'].map((h) => (
+                        <th key={h} className="px-4 py-3 font-semibold">
+                          {h}
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -425,10 +439,6 @@ const Expenses = () => {
                         >
                           <td className="whitespace-nowrap px-4 py-3.5 font-mono">{adToBs(x.expenseDate) || '-'}</td>
                           <td className="whitespace-nowrap px-4 py-3.5">{x.category}</td>
-                          <td className="px-4 py-3.5">
-                            {x.payee || '-'}
-                            {x.note && <span className="block text-xs text-slate-400">{x.note}</span>}
-                          </td>
                           <td
                             className={`whitespace-nowrap px-4 py-3.5 font-medium tabular-nums ${
                               reversed ? 'line-through' : 'text-slate-900'
@@ -437,7 +447,7 @@ const Expenses = () => {
                             {formatNpr(x.amount)}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5">{x.method}</td>
-                          <td className="px-4 py-3.5">{x.reference || '-'}</td>
+                          <td className="min-w-48 break-words px-4 py-3.5">{noteText(x)}</td>
                           <td className="whitespace-nowrap px-4 py-3.5">{x.createdBy?.name || '-'}</td>
                           <td className="px-4 py-3.5">
                             {reversed ? (
@@ -451,9 +461,7 @@ const Expenses = () => {
                                 </span>
                               </div>
                             ) : (
-                              <button type="button" onClick={() => setReversing(x)} className={reverseBtn}>
-                                <RotateCcw className="h-3.5 w-3.5" /> Reverse
-                              </button>
+                              actions(x)
                             )}
                           </td>
                         </tr>
@@ -497,13 +505,15 @@ const Expenses = () => {
         All amounts are in NPR. Reversed expenses stay in the history but are not counted in the totals.
       </p>
 
-      {showAdd && (
+      {(showAdd || editing) && (
         <ExpenseModal
           categories={categories}
-          onClose={() => setShowAdd(false)}
+          expense={editing}
+          onClose={closeForms}
           onSaved={() => {
-            setShowAdd(false)
-            setPage(1)
+            // After adding, show the newest entries; after editing, stay on the same page
+            if (!editing) setPage(1)
+            closeForms()
             setReloadKey((k) => k + 1)
           }}
         />

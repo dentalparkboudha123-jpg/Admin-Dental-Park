@@ -13,6 +13,12 @@ import { makeKey } from '../../utils/idempotency.js'
 
 const METHODS = ['Cash', 'Bank Transfer', 'Cheque', 'Other']
 
+// The doctor's usual share of the treatment cost
+const DOCTOR_SHARE_PERCENT = 70
+
+
+const shareOf = (cost) => Math.round(Number(cost) * DOCTOR_SHARE_PERCENT) / 100
+
 const DoctorPaymentModal = ({ options, initialId, onClose, onSaved }) => {
   const { addDoctorPayment } = useContext(AdminContext)
   const [idempotencyKey] = useState(makeKey)
@@ -73,6 +79,11 @@ const DoctorPaymentModal = ({ options, initialId, onClose, onSaved }) => {
     }
   }
 
+  // 75% of the treatment cost, but never more than what is still payable to the doctor.
+  // No button when the treatment has no cost set.
+  const hasCost = selected && selected.treatmentCost != null
+  const share = hasCost ? Math.min(shareOf(selected.treatmentCost), selected.payable) : 0
+
   return (
     <Modal title="Pay doctor" onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
@@ -105,13 +116,13 @@ const DoctorPaymentModal = ({ options, initialId, onClose, onSaved }) => {
 
         <Field label="Amount (NPR)" htmlFor="dp-amount" error={errors.amount}>
           <AmountInput id="dp-amount" name="amount" value={form.amount} onChange={handleChange} placeholder="e.g. 10000" />
-          {selected && selected.payable > 0 && (
+          {share > 0 && (
             <button
               type="button"
-              onClick={() => setForm((f) => ({ ...f, amount: String(selected.payable) }))}
+              onClick={() => setForm((f) => ({ ...f, amount: String(share) }))}
               className="mt-2 inline-flex min-h-[36px] items-center rounded-full bg-teal-50 px-3 text-xs font-medium text-teal-700 hover:bg-teal-100"
             >
-              Pay full {formatNpr(selected.payable)}
+              Pay {DOCTOR_SHARE_PERCENT}% {formatNpr(share)}
             </button>
           )}
         </Field>

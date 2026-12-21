@@ -25,17 +25,38 @@ const DEFAULT_FILTERS = {
   limit: PAGE_SIZE,
 }
 
+// The page, filters and sort order are remembered for this browser tab,
+// so coming back from a patient shows the same list again.
+const STORAGE_KEY = 'patientListFilters'
+
+const loadFilters = () => {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY))
+    return { ...DEFAULT_FILTERS, ...saved, limit: PAGE_SIZE }
+  } catch {
+    return DEFAULT_FILTERS
+  }
+}
+
 const PatientList = () => {
   const { getPatients } = useContext(AdminContext)
-  const [filters, setFilters] = useState(DEFAULT_FILTERS)
-  const [searchInput, setSearchInput] = useState('')
-  const [regInput, setRegInput] = useState('')
-  const [contactInput, setContactInput] = useState('')
-  const [dateInput, setDateInput] = useState('')
+  const [filters, setFilters] = useState(loadFilters)
+  const [searchInput, setSearchInput] = useState(filters.search)
+  const [regInput, setRegInput] = useState(filters.regNumber)
+  const [contactInput, setContactInput] = useState(filters.contact)
+  const [dateInput, setDateInput] = useState(filters.date)
   const [patients, setPatients] = useState([])
   const [pagination, setPagination] = useState({ total: 0, page: 1, limit: PAGE_SIZE, totalPages: 1 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(filters))
+    } catch {
+      // Storage is unavailable: the list still works, it just is not remembered
+    }
+  }, [filters])
 
   // Wait 400ms after the admin stops typing before searching
   useEffect(() => {
@@ -107,6 +128,12 @@ const PatientList = () => {
       const res = await getPatients(params)
       if (ignore) return
       if (res.success) {
+        // After a delete or an edit the saved page may no longer exist: go to the last page
+        const lastPage = Math.max(res.pagination.totalPages || 1, 1)
+        if (filters.page > lastPage) {
+          setFilters((f) => ({ ...f, page: lastPage }))
+          return
+        }
         setPatients(res.patients)
         setPagination(res.pagination)
       } else {

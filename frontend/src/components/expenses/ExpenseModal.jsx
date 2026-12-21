@@ -7,7 +7,7 @@ import AmountInput from '../common/AmountInput.jsx'
 import ModalFooter from '../common/ModalFooter.jsx'
 import SegmentedControl from '../common/SegmentedControl.jsx'
 import { inputClass } from '../common/formStyles.js'
-import { bsToAdIso, todayBs } from '../../utils/nepaliDate.js'
+import { adToBs, bsToAdIso, todayBs } from '../../utils/nepaliDate.js'
 import { AMOUNT_PATTERN } from '../../utils/money.js'
 import { makeKey } from '../../utils/idempotency.js'
 
@@ -15,23 +15,26 @@ const METHODS = ['Cash', 'Bank Transfer', 'Cheque', 'Other']
 const NEW_CATEGORY = '__new__'
 
 // categories = ready-made ones plus any custom ones used before (loaded by the Expenses page)
-const ExpenseModal = ({ categories, onClose, onSaved }) => {
-  const { addExpense } = useContext(AdminContext)
+// expense = the record being edited; leave it out to add a new one
+const ExpenseModal = ({ categories, expense, onClose, onSaved }) => {
+  const { addExpense, updateExpense } = useContext(AdminContext)
+  const isEdit = Boolean(expense)
   const [idempotencyKey] = useState(makeKey)
-  const [form, setForm] = useState({
-    category: categories[0] || NEW_CATEGORY,
+  const [form, setForm] = useState(() => ({
+    category: expense?.category || categories[0] || NEW_CATEGORY,
     newCategory: '',
-    amount: '',
-    expenseDate: todayBs(),
-    payee: '',
-    method: 'Cash',
-    reference: '',
-    note: '',
-  })
+    amount: expense ? String(expense.amount) : '',
+    expenseDate: expense ? adToBs(expense.expenseDate) || '' : todayBs(),
+    method: expense?.method || 'Cash',
+    // Older entries may have both a reference and a note: show them together
+    note: [expense?.reference, expense?.note].filter(Boolean).join(' - '),
+  }))
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
 
   const isNew = form.category === NEW_CATEGORY
+  // Make sure the current category is selectable even if the list has not loaded it yet
+  const options = expense && !categories.includes(expense.category) ? [...categories, expense.category] : categories
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -57,30 +60,30 @@ const ExpenseModal = ({ categories, onClose, onSaved }) => {
       return
     }
 
-    setSaving(true)
-    const res = await addExpense({
+    const body = {
       category: categoryText,
       amount,
       expenseDate: ad,
-      payee: form.payee.trim(),
       method: form.method,
-      reference: form.reference.trim(),
+      reference: '',
       note: form.note.trim(),
-      idempotencyKey,
-    })
+    }
+
+    setSaving(true)
+    const res = isEdit ? await updateExpense(expense._id, body) : await addExpense({ ...body, idempotencyKey })
     setSaving(false)
 
     if (res.success) {
-      toast.success(res.message || 'Expense recorded')
+      toast.success(res.message || (isEdit ? 'Expense updated' : 'Expense recorded'))
       onSaved()
     } else {
       setErrors(res.errors || {})
-      toast.error(res.message || 'Could not record the expense')
+      toast.error(res.message || 'Could not save the expense')
     }
   }
 
   return (
-    <Modal title="Add expense" onClose={onClose}>
+    <Modal title={isEdit ? 'Edit expense' : 'Add expense'} onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Amount (NPR)" htmlFor="ex-amount" error={errors.amount}>
@@ -103,7 +106,7 @@ const ExpenseModal = ({ categories, onClose, onSaved }) => {
 
         <Field label="Category" htmlFor="ex-category" error={errors.category}>
           <select id="ex-category" name="category" value={form.category} onChange={handleChange} className={inputClass}>
-            {categories.map((c) => (
+            {options.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>
@@ -125,21 +128,13 @@ const ExpenseModal = ({ categories, onClose, onSaved }) => {
           )}
         </Field>
 
-        <Field label="Paid to (optional)" htmlFor="ex-payee" error={errors.payee}>
-          <input id="ex-payee" name="payee" value={form.payee} onChange={handleChange} placeholder="Person or company paid" className={inputClass} />
-        </Field>
-
         <SegmentedControl name="method" label="Method" options={METHODS} value={form.method} onChange={handleChange} error={errors.method} />
 
-        <Field label="Reference (optional)" htmlFor="ex-ref" error={errors.reference}>
-          <input id="ex-ref" name="reference" value={form.reference} onChange={handleChange} placeholder="Bill / voucher no." className={inputClass} />
-        </Field>
-
         <Field label="Note (optional)" htmlFor="ex-note" error={errors.note}>
-          <textarea id="ex-note" name="note" rows={2} value={form.note} onChange={handleChange} className={inputClass} />
+          <textarea id="ex-note" name="note" rows={2} maxLength={410} value={form.note} onChange={handleChange} className={inputClass} />
         </Field>
 
-        <ModalFooter onCancel={onClose} saving={saving} submitLabel="Save expense" />
+        <ModalFooter onCancel={onClose} saving={saving} submitLabel={isEdit ? 'Save changes' : 'Save expense'} />
       </form>
     </Modal>
   )

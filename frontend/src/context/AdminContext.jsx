@@ -117,6 +117,7 @@ const AdminContextProvider = (props) => {
   const getExpenses = useCallback((params) => request('get', '/expenses', { params }), [request])
   const getExpenseCategories = useCallback(() => request('get', '/expenses/categories'), [request])
   const addExpense = useCallback((body) => request('post', '/expenses', { data: body }), [request])
+  const updateExpense = useCallback((id, body) => request('put', `/expenses/${id}`, { data: body }), [request])
   const reverseExpense = useCallback((id, body) => request('post', `/expenses/${id}/reverse`, { data: body }), [request])
 
   // ---- Accounting dashboard ----
@@ -176,6 +177,7 @@ const AdminContextProvider = (props) => {
     getExpenses,
     getExpenseCategories,
     addExpense,
+    updateExpense,
     reverseExpense,
     getAccountingDashboard,
     getReport,

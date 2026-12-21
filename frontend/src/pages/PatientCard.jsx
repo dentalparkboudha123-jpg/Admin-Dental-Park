@@ -72,6 +72,7 @@ const PatientCard = () => {
       registrationDate: adToBs(patient.registrationDate) || '',
       age: patient.age ?? '',
       gender: patient.gender || '',
+      note: patient.note || '',
     })
     setFormErrors({})
     setEditing(true)
@@ -272,6 +273,21 @@ const PatientCard = () => {
               {fieldError(formErrors.patientCategory)}
             </div>
             <div className="sm:col-span-2">{textField('address', 'Address')}</div>
+            <div className="min-w-0 sm:col-span-2">
+              <label htmlFor="note" className={labelClass}>
+                Note (optional)
+              </label>
+              <textarea
+                id="note"
+                name="note"
+                rows={3}
+                maxLength={500}
+                value={form.note ?? ''}
+                onChange={handleField}
+                className={inputClass}
+              />
+              {fieldError(formErrors.note)}
+            </div>
 
             {/* Actions: Cancel + a wide Save on phones, right-aligned on larger screens */}
             <div className="flex items-center gap-2 border-t border-slate-100 pt-4 sm:col-span-2 sm:justify-end">
@@ -307,6 +323,7 @@ const PatientCard = () => {
             <Detail label="Age" value={String(patient.age ?? '')} />
             <Detail label="Gender" value={patient.gender} />
             <Detail label="Address" value={patient.address} className="col-span-2 sm:col-span-1" />
+            <Detail label="Note" value={patient.note} className="col-span-2 whitespace-pre-line" />
           </dl>
         )}
       </div>

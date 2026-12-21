@@ -104,19 +104,16 @@ const buildReport = (type, res) => {
       columns: [
         { header: 'Date (B.S.)', key: 'date', width: 14 },
         { header: 'Category', key: 'category', width: 22 },
-        { header: 'Paid to', key: 'payee', width: 24 },
         { header: 'Method', key: 'method', width: 14 },
-        { header: 'Reference', key: 'reference', width: 18 },
-        { header: 'Note', key: 'note', width: 30 },
+        { header: 'Note', key: 'note', width: 40 },
         { header: 'Amount (NPR)', key: 'amount', width: 16, money: true },
       ],
       rows: res.rows.map((r) => ({
         date: adToBs(r.date) || '',
         category: r.category,
-        payee: r.payee,
         method: r.method,
-        reference: r.reference,
-        note: r.note,
+        // Older entries may have both a reference and a note: show them together
+        note: [r.reference, r.note].filter(Boolean).join(' - '),
         amount: r.amount,
       })),
     }
